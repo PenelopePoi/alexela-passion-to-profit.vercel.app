@@ -34,3 +34,5 @@ describe('resource discovery and integration',()=>{
  it('preserves the entire previous article message',()=>{const original=new JSDOM(readFileSync('scripts/insights/original-premium-pricing.html','utf8')).window.document.body.textContent!.replace(/\s+/g,' ').trim();const current=new JSDOM(readFileSync('public/insights/premium-pricing-strategy.html','utf8')).window.document.querySelector('#original-perspective')!.textContent!.replace(/\s+/g,' ').trim();expect(current).toBe(original);});
  it('regenerates the committed editorial pages without drift',()=>{const before=paths.map(p=>readFileSync('public'+p,'utf8'));execFileSync(process.execPath,['scripts/insights/build.mjs']);paths.forEach((p,i)=>expect(readFileSync('public'+p,'utf8')).toBe(before[i]));});
 });
+
+describe('dedicated service sitemap',()=>{it('only advertises files with dedicated service content',()=>{const xml=readFileSync('public/seo/sitemap-services.xml','utf8');for(const match of xml.matchAll(/<loc>https:\/\/alexela-passion-to-profit\.vercel\.app([^<]+)<\/loc>/g)){expect(existsSync('public'+match[1]),match[1]).toBe(true);expect(match[1]).toMatch(/\.html$/);}});});

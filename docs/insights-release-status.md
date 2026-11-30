@@ -18,7 +18,8 @@ The original repository-wide TypeScript command required installing the existing
 Local keyword/search-intent and competitor discovery was qualitative. No verified keyword-volume data, competitor conversion data or actual production-cost ledger was available. No prices were changed.
 No GBP, Search Console, GA4 or Bing account was connected or claimed verified. No measured rankings, leads, revenue or field Core Web Vitals are available.
 Advanced tracing, Bézier/boolean editing, BMX readable-text pairing, Avery imposition and complete production workflows still require implementation and independent checks.
-The secondary service sitemap contains legacy routes that need a separate reconciliation with actual pages. It remains unchanged in this recovery commit.
+The secondary service sitemap was reconciled to the five dedicated service HTML pages. Legacy SPA-fallback routes are no longer advertised as distinct service pages.
+Vercel's repository build command now installs existing MCP dependencies, runs TypeScript and all tests, then builds. The initial API-level build-command override was not effective because vercel.json took precedence; it is not counted as a test run.
 Checkout, AI provider transactions, mobile accessibility, WCAG conformance, real print output and hardware have not been fully verified.
 No approval is needed for the unchanged pricing. Any proposed price change must be presented for approval with costs and comparable competitor scope.
 
