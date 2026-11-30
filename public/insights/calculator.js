@@ -1,0 +1,15 @@
+// Local scenario arithmetic. Orders are assumptions, not demand forecasts.
+export function comparePricing(values) {
+ const keys=['currentPrice','currentOrders','currentCost','proposedPrice','proposedOrders','proposedCost','fixedCosts'];
+ if(keys.some(key=>typeof values[key]!=='number'||!Number.isFinite(values[key])||values[key]<0||values[key]>1e9)||!Number.isInteger(values.currentOrders)||!Number.isInteger(values.proposedOrders)) throw new RangeError('Use nonnegative amounts and whole order counts up to 1 billion.');
+ const cents=n=>Math.round((n+Number.EPSILON)*100)/100;
+ const scenario=(price,orders,cost)=>{const revenue=cents(price*orders),variableCosts=cents(cost*orders),contribution=cents(revenue-variableCosts),profit=cents(contribution-values.fixedCosts);return {revenue,variableCosts,contribution,profit,margin:revenue===0?null:profit/revenue*100};};
+ const current=scenario(values.currentPrice,values.currentOrders,values.currentCost),proposed=scenario(values.proposedPrice,values.proposedOrders,values.proposedCost),unitContribution=cents(values.proposedPrice-values.proposedCost);
+ return {current,proposed,revenueChange:cents(proposed.revenue-current.revenue),profitChange:cents(proposed.profit-current.profit),breakEvenOrders:unitContribution>0?Math.ceil(cents(values.fixedCosts)/unitContribution):null,matchProfitOrders:unitContribution>0?Math.max(0,Math.ceil(cents(current.profit+values.fixedCosts)/unitContribution)):null};
+}
+export function mountCalculator(root) {
+ const money=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:2}),form=root.querySelector('form'),output=root.querySelector('output'),error=root.querySelector('[data-error]');
+ function render(event){event?.preventDefault();output.hidden=true;error.textContent='';if(!form.reportValidity())return;try{const values=Object.fromEntries([...form.querySelectorAll('input')].map(input=>[input.name,input.value.trim()===''?NaN:Number(input.value)]));const result=comparePricing(values);for(const scenario of ['current','proposed'])for(const key of ['revenue','variableCosts','contribution','profit','margin']){root.querySelector('[data-value="'+scenario+'.'+key+'"]').textContent=key==='margin'?(result[scenario][key]===null?'Not defined':result[scenario][key].toFixed(1)+'%'):money.format(result[scenario][key]);}root.querySelector('[data-summary]').textContent='Revenue change: '+money.format(result.revenueChange)+'. Operating profit change: '+money.format(result.profitChange)+'. '+(result.breakEvenOrders===null?'The proposed price does not exceed variable cost; no positive contribution is available to cover fixed costs.':'Proposed orders to cover fixed costs: '+result.breakEvenOrders+'. Proposed orders to match current operating profit: '+result.matchProfitOrders+'.');output.hidden=false;}catch{error.textContent='Enter valid nonnegative amounts and whole order counts up to 1 billion.';}}
+ form.addEventListener('submit',render);form.addEventListener('input',()=>{output.hidden=true;error.textContent='';});render();
+}
+if(typeof document!=='undefined')document.querySelectorAll('[data-calculator]').forEach(mountCalculator);
