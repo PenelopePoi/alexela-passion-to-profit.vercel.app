@@ -1,28 +1,79 @@
-# AleXelA Insights recovery release
+# AleXelA Insights — verified release
+## Production result
+Production deployment: dpl_AcMtPkVFM5uTfRppPLHp3D86TyDs
+Production source: 71aaed3bbcda8dbccf3956eab6ce17ca021b88b3
+Feature commit: b031855fd2ac727e618141fd67a7dce95f446f89
+Vercel returned READY and confirmed the public alexela-passion-to-profit.vercel.app alias points to this source.
+This documentation update records the result; it does not change runtime files.
 
-## Scope in this commit
-- Preserve the full premium-pricing article body available in commit 72650a8; retain its wording inside an expanded editorial article.
-- Add research references, clear limits, segmentation, anchoring, perceived value, brand equity and a local scenario calculator.
-- Add a searchable, topic-filtered resource center and three practical guides: service pricing, raster versus vector and marketing in Brevard County.
-- Connect homepage navigation/footer, price guide, branding and marketing pages. Add unique metadata, canonical URLs, Article/CollectionPage/BreadcrumbList data and sitemap entries.
-- Keep approved artwork, client image assignments and pricing unchanged.
-- Keep editorial content editable in scripts/insights/content.json. Regenerate with node scripts/insights/build.mjs.
+## Completed scope
+- Expanded premium-pricing article while preserving the complete article body available in the prior repository commit.
+- Research references and explanations for price-quality heuristics, signaling, perceived value, brand equity, anchoring, segmentation and value-based pricing.
+- Local scenario calculator for revenue, variable costs, contribution, operating profit, margin, break-even orders and matching prior profit. Order volume remains a user assumption, not a forecast.
+- Searchable Insights hub and three supporting guides: service pricing, raster versus vector and marketing in Brevard County.
+- Homepage navigation/footer and bidirectional contextual links with pricing, branding and marketing pages.
+- Unique metadata, canonical URLs, social metadata, Article/CollectionPage/BreadcrumbList data and sitemap entries.
+- Secondary service sitemap now lists the five real service HTML pages rather than legacy routes that fall back to the SPA.
+- Deployment build command runs checks before building.
+- Approved artwork, portfolio before/after assignments and prices remain unchanged.
 
-## Validation status
-This release was recovered through GitHub after the original execution environment went offline. The original local workspace had 113 passing tests and a successful Vite build, but contained a larger, different set of changes. Those results do NOT establish that this recovered commit passes. Its separate deployment must run TypeScript, Vitest and a production build, and the results must be checked.
-The earlier browser session verified the original implementation's pricing calculator, topic filters and empty results. Visual/mobile checks of the recovered commit remain incomplete unless subsequently recorded.
+## Validation actually performed
+The recovered release passed, on Vercel:
+1. npm ci --prefix mcp-server --no-audit --no-fund (existing dependency manifest)
+2. npx tsc --noEmit
+3. npm test — 15 test files, 104 tests passed
+4. npm run build — successful Vite build
+5. Deployment READY, with verified source SHA and production alias.
 
-## Remaining work
-The original, inaccessible workspace also contained drafts of the remaining eleven requested articles, two case studies, two service guides and a silhouette vectorizer. None is included or claimed deployed by this recovery release.
-The original repository-wide TypeScript command required installing the existing mcp-server package's dependencies; that installation is included in the recovery deployment check.
-Local keyword/search-intent and competitor discovery was qualitative. No verified keyword-volume data, competitor conversion data or actual production-cost ledger was available. No prices were changed.
-No GBP, Search Console, GA4 or Bing account was connected or claimed verified. No measured rankings, leads, revenue or field Core Web Vitals are available.
-Advanced tracing, Bézier/boolean editing, BMX readable-text pairing, Avery imposition and complete production workflows still require implementation and independent checks.
-The secondary service sitemap was reconciled to the five dedicated service HTML pages. Legacy SPA-fallback routes are no longer advertised as distinct service pages.
-Vercel's repository build command now installs existing MCP dependencies, runs TypeScript and all tests, then builds. The initial API-level build-command override was not effective because vercel.json took precedence; it is not counted as a test run.
-Checkout, AI provider transactions, mobile accessibility, WCAG conformance, real print output and hardware have not been fully verified.
-No approval is needed for the unchanged pricing. Any proposed price change must be presented for approval with costs and comparable competitor scope.
+The 12 new regression tests cover scenario arithmetic, loss/zero cases, invalid inputs, currency rounding, actual calculator-form behavior, search combinations and empty states, metadata/JSON-LD, local links, sitemap membership, preservation of prior article text, regeneration without drift and dedicated service sitemap paths.
 
-## Research
-Official Google helpful-content and AI-search guidance informed the preference for useful, crawlable pages rather than duplicate city pages or speculative search claims.
-Original research is linked in the pricing article; the article distinguishes study findings from the application to creative services.
+After deployment, the following public paths all returned HTTP 200:
+- /insights/premium-pricing-strategy.html
+- /insights/index.html
+- /insights/price-your-services.html
+- /insights/raster-vs-vector.html
+- /insights/market-local-business-brevard.html
+- /insights/calculator.js
+- /insights/search.js
+- /insights/insights.css
+- /sitemap.xml
+- /seo/sitemap-services.xml
+
+Live article checks confirmed calculator markup, parseable Article and BreadcrumbList data and sitemap inclusion.
+Browser interaction checks were performed on the earlier local implementation: calculator loss scenario, text search, topic filters and empty results. Those checks are not final-version browser/mobile validation.
+
+## Runtime and source files changed
+- components/StudioLanding.tsx
+- public/insights/premium-pricing-strategy.html
+- public/insights/price-your-services.html
+- public/insights/raster-vs-vector.html
+- public/insights/market-local-business-brevard.html
+- public/insights/index.html
+- public/insights/calculator.js
+- public/insights/search.js
+- public/insights/insights.css
+- public/price-guide.html
+- public/services/small-business-branding-brevard-county.html
+- public/services/marketing-plan-small-business-florida.html
+- public/sitemap.xml
+- public/seo/sitemap-services.xml
+- scripts/insights/content.json
+- scripts/insights/build.mjs
+- scripts/insights/original-premium-pricing.html
+- tests/insights.test.ts
+- vercel.json
+- docs/insights-release-status.md
+
+Editorial content remains editable in scripts/insights/content.json. Regenerate with node scripts/insights/build.mjs.
+
+## Limits and remaining work
+The original execution environment failed to reconnect before its larger set of changes was committed. This release was recovered through GitHub. The original local workspace's 113-test result applies to a different, larger implementation and is not substituted for the 104-test result above.
+
+Twelve of the fifteen requested new articles remain to be recovered/completed. The deployed three are service pricing, raster versus vector and local marketing. The premium-pricing article is additional to that requested list.
+The two client case studies, two new service guides and silhouette vectorizer from the inaccessible workspace are not included or claimed deployed.
+Advanced tracing, Bézier/boolean editing, readable-text BMX pairing, Avery imposition and full production workflows remain incomplete.
+Final-version mobile visual testing, full WCAG 2.2 AA conformance, checkout/provider transactions, production-file rendering, hardware and physical print tests remain outstanding.
+Core Web Vitals, search rankings, qualified leads, revenue and profit were not measured. No claim is made that the performance targets were achieved.
+Keyword/search-intent and competitor research was qualitative. No verified keyword volumes, competitor conversion rates or actual production-cost ledger were available.
+GBP, Search Console, GA4 and Bing account integrations were not established or claimed verified.
+No prices changed. Any future price changes require approval after cost and comparable-scope research.
