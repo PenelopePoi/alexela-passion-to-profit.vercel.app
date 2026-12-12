@@ -1,3 +1,4 @@
+import { studioBearer } from './studioAuth';
 /**
  * Stripe Service — XELA Creative Branding Studio
  *
@@ -50,7 +51,10 @@ function getStripe(): Promise<Stripe | null> {
 async function apiCall<T>(endpoint: string, body?: Record<string, unknown>): Promise<T> {
   const res = await fetch(endpoint, {
     method: body ? 'POST' : 'GET',
-    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    headers: {
+      ...(body ? { 'Content-Type': 'application/json' } : {}),
+      ...(endpoint === '/api/stripe/portal' ? { Authorization: await studioBearer() } : {}),
+    },
     body: body ? JSON.stringify(body) : undefined,
   });
 
@@ -309,7 +313,6 @@ export async function createCustomerPortalLink(
 
   const data = await apiCall<{ url: string }>('/api/stripe/portal', {
     customerId,
-    returnUrl: `${window.location.origin}/?view=dashboard`,
   });
 
   return data.url;

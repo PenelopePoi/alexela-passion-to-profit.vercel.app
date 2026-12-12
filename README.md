@@ -29,7 +29,7 @@ AI-powered branding package generator for small businesses. Enter your business 
 | Build | Vite 6 |
 | Styling | Tailwind CSS 4 |
 | AI | Google Gemini (`@google/genai`) |
-| Auth & Database | Firebase (Auth, Firestore), Supabase (public FAQs) |
+| Auth & Database | Supabase Auth and public FAQs, Firebase for optional Google sync and Firestore |
 | Payments | Stripe |
 | Animations | Motion (Framer Motion) |
 | Icons | Lucide React |
@@ -59,9 +59,10 @@ AI-powered branding package generator for small businesses. Enter your business 
 
 ### Prerequisites
 
-- Node.js 18+
+- Node.js 22+
 - A [Google Gemini API key](https://ai.google.dev/)
-- Firebase project (for auth and database features)
+- Supabase project with email and password authentication
+- Firebase project for Google sync and Firestore features
 - Stripe account (for payment processing)
 
 ### Installation
@@ -77,12 +78,69 @@ npm install
 Create a `.env.local` file in the project root:
 
 ```env
+VITE_SUPABASE_URL=https://your-project-ref.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_your_key
+SUPABASE_URL=https://your-project-ref.supabase.co
+SUPABASE_PUBLISHABLE_KEY=sb_publishable_your_key
 VITE_API_KEY=your_gemini_api_key
 VITE_FIREBASE_API_KEY=your_firebase_api_key
 VITE_FIREBASE_AUTH_DOMAIN=your_project.firebaseapp.com
 VITE_FIREBASE_PROJECT_ID=your_project_id
 VITE_STRIPE_PUBLISHABLE_KEY=your_stripe_key
 ```
+
+### Studio access
+
+The public site, consultation, intake, QR profiles, guest checkout, payment returns
+and FAQs work without a studio account. Open `/login`, `/dashboard`, `/projects`
+or `/?view=dashboard` to enter the studio. The SPA shows a sign-in form until
+Supabase verifies a confirmed, non-anonymous user. Expiry and sign-out lock
+the workspace. A sign-out applies to the current browser session.
+
+**Supabase configuration**
+
+1. In Authentication, enable Email with Confirm email. For public signup and
+   recovery, configure [custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp).
+   The default mail service only sends to members of the project team.
+2. In [URL Configuration](https://supabase.com/dashboard/project/_/auth/url-configuration),
+   set the Site URL to `https://alexela-passion-to-profit.vercel.app`. Allow
+   `https://alexela-passion-to-profit.vercel.app/dashboard` and
+   `https://alexela-passion-to-profit.vercel.app/auth/reset`. Add the same two
+   exact paths for any trusted preview origin and for `http://localhost:3000`
+   when needed. Use the same browser for the whole PKCE email flow.
+3. Set both environment pairs above for the target environment and rebuild.
+   The URL and public key must point to the same project. No privileged key
+   is needed. Missing configuration closes private routes.
+4. After confirming an account and independently verifying its owner, a trusted
+   project administrator can set the boolean `app_metadata.studio_admin` to
+   `true` for staff. Use a trusted Admin API client and preserve existing
+   metadata. Sign in again after role changes. No account receives this role
+   by default. Never source roles or billing IDs from editable user metadata.
+
+**Access boundaries**
+
+- Brand generation and billing portal requests require a Supabase bearer token.
+  Set `app_metadata.stripe_customer_id` only after independently verifying
+  ownership of the Stripe customer. Unlinked accounts cannot open the portal.
+- Inbox, CRM, usage, business management and revenue panels require the staff
+  role. Invoice and financial functions verify the staff bearer sent in
+  `X-Studio-Authorization` and retain Firebase credentials in `Authorization`.
+  Firestore rules still govern direct database access. Connect Google separately
+  for Firebase sync. Google sync lasts for this tab only.
+- Saved project lists use account-specific browser storage. Guest brief drafts
+  stay in the current tab. Old unscoped projects remain untouched and are never
+  attributed automatically. Local browser storage, including the legacy lead
+  log, is readable on the device. Use a trusted browser profile for staff.
+  This change does not migrate records or encrypt browser storage.
+
+**Verification**
+
+Run `npm ci`, `npm ci --prefix mcp-server`, `npm run lint`, `npm test` and
+`npm run build`. Before release, use an authorized mailbox to confirm signup
+and reset links on the intended origin. Verify a saved project survives refresh,
+sign-out locks the dashboard, another account has a separate list, and ordinary
+accounts cannot open staff panels. Guest requests to protected functions should
+return 401 and preflight requests should return 204.
 
 ### Homepage FAQs
 

@@ -122,7 +122,10 @@ const TabLoader = () => (
   </div>
 );
 
+const staffTabs = new Set(['inbox', 'crm', 'analytics', 'management', 'revenue']);
+
 interface DashboardProps {
+  studioUser: import('@supabase/supabase-js').User;
   data: BrandStrategy;
   input: BrandInput;
   logoCandidates: LogoCandidate[];
@@ -138,6 +141,7 @@ interface DashboardProps {
 }
 
 export const Dashboard: React.FC<DashboardProps> = ({ 
+  studioUser,
   data: initialData, 
   input, 
   logoCandidates, 
@@ -165,6 +169,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
   const [flowState, setFlowState] = useState(createInitialFlowState());
   const [isFlowRunning, setIsFlowRunning] = useState(false);
   const [showTutorial, setShowTutorial] = useState(false);
+  const isAdmin = studioUser.app_metadata?.studio_admin === true;
   const [user, setUser] = useState<User | null>(null);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
 
@@ -176,6 +181,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
   }, []);
 
   useEffect(() => {
+    if (!isAdmin) return;
     const updateLeadCount = () => {
       try {
         setNewLeadsCount(getSubmissionStats().new || 0);
@@ -186,7 +192,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
     updateLeadCount();
     const interval = setInterval(updateLeadCount, 15000);
     return () => clearInterval(interval);
-  }, [activeTab]);
+  }, [activeTab, isAdmin]);
 
   useEffect(() => {
     if (!data.flyerCopy) {
@@ -505,7 +511,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 <div className="w-10 h-10 rounded-full border-2 border-brand-lavender overflow-hidden shadow-lg transform hover:scale-110 transition-transform cursor-pointer">
                   <img src={user.photoURL || `https://ui-avatars.com/api/?name=${user.displayName}`} alt="User" className="w-full h-full object-cover" />
                 </div>
-                <button onClick={handleLogout} aria-label="Log out" className="p-3 bg-stone-100/50 hover:bg-red-500 hover:text-white rounded-xl transition-all text-stone-600 border border-white/50">
+                <button onClick={handleLogout} aria-label="Disconnect Google sync" title="Disconnect Google sync" className="p-3 bg-stone-100/50 hover:bg-red-500 hover:text-white rounded-xl transition-all text-stone-600 border border-white/50">
                   <LogOut size={18} />
                 </button>
               </div>
@@ -516,7 +522,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 className="flex items-center gap-2 px-6 py-3 bg-brand-black text-white rounded-xl font-black text-[10px] uppercase tracking-widest hover:bg-brand-lavender transition-all shadow-xl disabled:opacity-50"
               >
                 {isLoggingIn ? <Loader2 size={14} className="animate-spin" /> : <LogIn size={14} />}
-                Sync Project
+                Connect Google
               </button>
             )}
           </div>
@@ -606,7 +612,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
           {/* Sidebar Navigation */}
           <aside className={`lg:w-72 space-y-4 shrink-0 ${sidebarOpen ? 'block' : 'hidden lg:block'}`}>
             <div className="glass-dark rounded-[2.5rem] p-4 space-y-2">
-              {SIDEBAR_TABS.map((tab) => (
+              {SIDEBAR_TABS.filter(tab => isAdmin || !staffTabs.has(tab.id)).map((tab) => (
                 <button
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id as any)}
@@ -664,7 +670,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
           </aside>
 
           <div className="flex-1">
-            {activeTab === 'inbox' && (
+            {isAdmin && activeTab === 'inbox' && (
               <React.Suspense fallback={<TabLoader />}>
                 <SubmissionsInbox />
               </React.Suspense>
@@ -868,7 +874,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
           </React.Suspense>
         )}
 
-        {activeTab === 'management' && (
+        {isAdmin && activeTab === 'management' && (
           <React.Suspense fallback={<TabLoader />}>
           <div className="animate-in fade-in slide-in-from-bottom-4 duration-700">
             <BusinessManagementStudio />
@@ -916,10 +922,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
           </React.Suspense>
         )}
 
-        {activeTab === 'analytics' && (
+        {isAdmin && activeTab === 'analytics' && (
           <React.Suspense fallback={<TabLoader />}>
           <div className="animate-in fade-in slide-in-from-bottom-4 duration-700">
-            <UsageAnalytics input={input} strategy={data} />
+            <UsageAnalytics studioUserId={studioUser.id} input={input} strategy={data} />
           </div>
           </React.Suspense>
         )}
@@ -964,7 +970,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
           </React.Suspense>
         )}
 
-        {activeTab === 'revenue' && (
+        {isAdmin && activeTab === 'revenue' && (
           <React.Suspense fallback={<TabLoader />}>
           <div className="animate-in fade-in slide-in-from-bottom-4 duration-700">
             <RevenueProjector input={input} strategy={data} />
@@ -1100,7 +1106,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
           </React.Suspense>
         )}
 
-        {activeTab === 'crm' && (
+        {isAdmin && activeTab === 'crm' && (
           <React.Suspense fallback={<TabLoader />}>
           <div className="animate-in fade-in slide-in-from-bottom-4 duration-700">
             <ClientCRM input={input} strategy={data} />
@@ -1197,8 +1203,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
       </main>
 
       {/* Floating Action Bar */}
-      <div className="fixed bottom-8 left-1/2 -translate-x-1/2 z-50">
-        <div className="glass-dark px-8 py-4 rounded-full flex items-center gap-6 shadow-2xl border border-white/20">
+      <div className="fixed bottom-24 max-w-[95vw] left-1/2 -translate-x-1/2 z-50">
+        <div className="glass-dark px-5 py-4 rounded-full flex items-center gap-4 overflow-x-auto shadow-2xl border border-white/20">
           <button 
             onClick={onOpenProjects}
             className="flex items-center gap-2 text-white/70 hover:text-white transition-colors text-[10px] font-black uppercase tracking-widest"
@@ -1207,7 +1213,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
           </button>
           <div className="w-px h-6 bg-white/10"></div>
           <button 
-            onClick={handleSaveToCloud}
+            onClick={user ? handleSaveToCloud : handleSaveProject}
             disabled={isSaving}
             className="flex items-center gap-2 text-white hover:text-brand-teal transition-colors text-[10px] font-black uppercase tracking-widest disabled:opacity-50"
           >

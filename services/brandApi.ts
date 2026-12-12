@@ -1,3 +1,4 @@
+import { studioBearer } from './studioAuth';
 /**
  * Brand API Service — XELA Creative Branding Studio
  *
@@ -10,7 +11,7 @@ import { BrandInput } from '../types';
 async function callBrandApi<T>(action: string, params: Record<string, unknown>): Promise<T> {
   const res = await fetch('/api/brand/generate', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', Authorization: await studioBearer() },
     body: JSON.stringify({ action, ...params }),
   });
 
