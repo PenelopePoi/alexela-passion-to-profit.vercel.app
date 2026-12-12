@@ -1,3 +1,4 @@
+import { requireStudioUser } from '../_lib/studioAuth.js';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { GoogleGenAI } from '@google/genai';
 import { handleCors } from '../_lib/cors.js';
@@ -11,6 +12,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
+  if (!await requireStudioUser(req, res)) return;
   if (!ai) return res.status(503).json({ error: 'AI generation is not configured. Please contact the studio.' });
 
   const { action, ...params } = req.body || {};

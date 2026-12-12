@@ -28,7 +28,7 @@ export function setCorsHeaders(req: VercelRequest, res: VercelResponse): void {
   }
 
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Studio-Authorization');
   res.setHeader('Access-Control-Max-Age', '86400');
 }
 

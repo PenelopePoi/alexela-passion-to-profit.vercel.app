@@ -1,20 +1,23 @@
-/**
- * Auth Guard Service
- * Gates access to dashboard and other sensitive views.
- * Prevents random users from abusing the site.
- */
+import type { SavedProject } from '../types';
 
-export function hasValidProjectSession(): boolean {
+// Local project data is never evidence of identity or entitlement.
+export function isStudioRoute(location: Pick<Location, 'search' | 'pathname'>): boolean {
+  const view = new URLSearchParams(location.search).get('view');
+  return /^\/(dashboard|projects|login|auth\/reset)\/?$/.test(location.pathname)
+    || view === 'dashboard' || view === 'projects' || view === 'login';
+}
+
+export function readProjects(userId: string): SavedProject[] {
   try {
-    const projects = localStorage.getItem('brand_projects');
-    if (projects) {
-      const parsed = JSON.parse(projects);
-      return Array.isArray(parsed) && parsed.length > 0;
-    }
-    return false;
+    const saved = JSON.parse(localStorage.getItem('brand_projects:' + userId) ?? '[]');
+    return Array.isArray(saved) ? saved : [];
   } catch {
-    return false;
+    return [];
   }
+}
+
+export function saveProjects(userId: string, projects: SavedProject[]) {
+  localStorage.setItem('brand_projects:' + userId, JSON.stringify(projects));
 }
 
 export function hasActiveIntake(): boolean {
@@ -27,34 +30,6 @@ export function hasActiveIntake(): boolean {
   } catch {
     return false;
   }
-}
-
-export type ViewStep = 'landing' | 'intake' | 'dashboard' | 'consult' | 'chat' | 'shuffle';
-
-export function canAccessView(step: ViewStep): { allowed: boolean; reason?: string; redirectTo?: ViewStep } {
-  // Landing, consult, chat, shuffle are always public
-  if (step === 'landing' || step === 'consult' || step === 'chat' || step === 'shuffle') {
-    return { allowed: true };
-  }
-
-  // Intake needs either a selected package or active draft
-  if (step === 'intake') {
-    return { allowed: true }; // Intake is accessible via package selection flow
-  }
-
-  // Dashboard requires a valid project session
-  if (step === 'dashboard') {
-    if (!hasValidProjectSession()) {
-      return {
-        allowed: false,
-        reason: 'Dashboard requires a completed project. Start by submitting an intake form.',
-        redirectTo: 'landing',
-      };
-    }
-    return { allowed: true };
-  }
-
-  return { allowed: true };
 }
 
 export function hasStudioLicense(): boolean {

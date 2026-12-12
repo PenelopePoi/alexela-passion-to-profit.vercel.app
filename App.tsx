@@ -26,7 +26,9 @@ import { useVariant } from './hooks/useVariant';
 import { trackVariantConversion } from './services/variantRouter';
 import VariantBanner from './components/VariantBanner';
 import StudioLanding from './components/StudioLanding';
-import { canAccessView } from './services/authGuard';
+import { isStudioRoute, readProjects, saveProjects } from './services/authGuard';
+import { useStudioAuth, type StudioAuthState } from './hooks/useStudioAuth';
+import { StudioAccess, StudioSignOut } from './components/StudioAccess';
 import { pollPaymentStatus, formatCurrency } from './services/stripeService';
 const ClientProfilePage = lazy(() => import('./components/ClientProfilePage'));
 import { getProfileBySlug } from './services/clientProfileService';
@@ -572,9 +574,11 @@ function PaymentSuccessView({ onBack }: { onBack: () => void }) {
   );
 }
 
-const App: React.FC = () => {
+const App = ({ auth }: { auth: StudioAuthState }) => {
+  const account = auth.user;
+  const resetPath = /^\/auth\/reset\/?$/.test(window.location.pathname);
   const { config: variantConfig } = useVariant();
-  const [step, setStep] = useState<'landing' | 'intake' | 'dashboard' | 'consult' | 'chat' | 'shuffle' | 'payment-success' | 'payment-canceled'>('landing');
+  const [step, setStep] = useState<'landing' | 'intake' | 'dashboard' | 'consult' | 'chat' | 'shuffle' | 'payment-success' | 'payment-canceled'>(() => isStudioRoute(window.location) ? 'dashboard' : 'landing');
   const [pendingSection, setPendingSection] = useState<string|null>(null);
   useEffect(() => {
     if (step === 'landing' && pendingSection) {
@@ -597,6 +601,10 @@ const App: React.FC = () => {
   const [scrollY, setScrollY] = useState(0);
   const [showPayment, setShowPayment] = useState(false);
   const [hasInteractedSinceAutoNav, setHasInteractedSinceAutoNav] = useState(true);
+  const [guestDraft, setGuestDraft] = useState<BrandInput | null>(() => {
+    try { return JSON.parse(sessionStorage.getItem('studio:guest-draft') ?? 'null'); }
+    catch { return null; }
+  });
   const [profileSlug, setProfileSlug] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
@@ -613,45 +621,27 @@ const App: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    const saved = localStorage.getItem('brand_projects');
-    if (saved) {
-      try {
-        setProjects(JSON.parse(saved));
-      } catch (e) {
-        console.error("Failed to load projects", e);
-      }
-    }
-  }, []);
+    if (account) setProjects(readProjects(account.id));
+  }, [account?.id]);
 
   useEffect(() => {
+    if (isStudioRoute(window.location)) return;
     const params = new URLSearchParams(window.location.search);
     const slug = params.get('p');
     if (slug) setProfileSlug(slug);
-    if (params.get('view') === 'consult') setStep('consult');
-    if (params.get('view') === 'chat') setStep('chat');
-    if (params.get('view') === 'shuffle') setStep('shuffle');
-    if (params.get('view') === 'payment-success') setStep('payment-success');
-    if (params.get('view') === 'payment-canceled') setStep('payment-canceled');
-    // Dashboard requires a valid project — don't allow direct URL access without one
-    if (params.get('view') === 'dashboard') {
-      const check = canAccessView('dashboard');
-      if (check.allowed) {
-        // Only if they have a valid project session
-        // We'll set step to dashboard, but the actual dashboard will only render if brandData exists
-      }
-    }
+    const view = params.get('view');
+    if (view === 'consult' || view === 'chat' || view === 'shuffle'
+      || view === 'payment-success' || view === 'payment-canceled') setStep(view);
   }, []);
 
-  // Auth guard — only redirect dashboard if there's literally no brand data in state
-  // (Either localStorage projects exist OR brandData is loaded in memory via demo/intake)
   useEffect(() => {
-    if (step === 'dashboard' && !brandData && !inputData) {
-      const check = canAccessView('dashboard');
-      if (!check.allowed && check.redirectTo) {
-        setStep(check.redirectTo);
-      }
+    if (step === 'dashboard') {
+      // Leave email callback codes intact until Supabase has processed them.
+      if (account && !resetPath) window.history.replaceState({}, '', '/dashboard');
+    } else if (isStudioRoute(window.location)) {
+      window.history.replaceState({}, '', '/');
     }
-  }, [step, brandData, inputData]);
+  }, [step, account?.id, resetPath]);
 
   useEffect(() => {
     const titles: Record<string, string> = {
@@ -700,6 +690,10 @@ const App: React.FC = () => {
       const inputWithTier = { ...data, selectedTier: selectedPackage || undefined };
       const strategy = await generateBrandStrategy(inputWithTier);
       setBrandData(strategy);
+      if (!account) {
+        setGuestDraft(null);
+        sessionStorage.removeItem('studio:guest-draft');
+      }
       setInputData(inputWithTier);
       setLogoCandidates([]);
       setStep('dashboard');
@@ -715,6 +709,7 @@ const App: React.FC = () => {
   };
 
   const handleSave = (data: BrandStrategy, input: BrandInput, logos: LogoCandidate[], template: string) => {
+    if (!account) return;
     setIsSaving(true);
     const newProject: SavedProject = {
       id: Math.random().toString(36).substr(2, 9),
@@ -729,7 +724,7 @@ const App: React.FC = () => {
 
     const updatedProjects = [newProject, ...projects.filter(p => p.name !== input.companyName)];
     setProjects(updatedProjects);
-    localStorage.setItem('brand_projects', JSON.stringify(updatedProjects));
+    saveProjects(account.id, updatedProjects);
 
     setIsSaving(false);
     setSaveSuccess(true);
@@ -737,6 +732,13 @@ const App: React.FC = () => {
   };
 
   const handleSaveDraft = (input: BrandInput) => {
+    if (!account) {
+      // Guest drafts remain in the current tab. Never assign them to the
+      // next account that signs in on a shared device.
+      sessionStorage.setItem('studio:guest-draft', JSON.stringify(input));
+      setGuestDraft(input);
+      return;
+    }
     const draftName = input.companyName || "Untitled Draft";
     const newProject: SavedProject = {
       id: Math.random().toString(36).substr(2, 9),
@@ -750,16 +752,18 @@ const App: React.FC = () => {
 
     const updatedProjects = [newProject, ...projects.filter(p => p.id !== newProject.id && p.name !== draftName)];
     setProjects(updatedProjects);
-    localStorage.setItem('brand_projects', JSON.stringify(updatedProjects));
+    saveProjects(account.id, updatedProjects);
   };
 
   const handleDeleteProject = (id: string) => {
+    if (!account) return;
     const updated = projects.filter(p => p.id !== id);
     setProjects(updated);
-    localStorage.setItem('brand_projects', JSON.stringify(updated));
+    saveProjects(account.id, updated);
   };
 
   const handleLoadProject = (project: SavedProject) => {
+    if (!account) return;
     if (project.status === 'draft' || !project.data) {
       setInputData(project.input);
       setStep('intake');
@@ -794,6 +798,40 @@ const App: React.FC = () => {
   const counter1 = useAnimatedCounter(68, 2000);
   const counter2 = useAnimatedCounter(50, 2500);
   const counter3 = useAnimatedCounter(98, 1800);
+
+  // Guard every entry path, including in-app submissions and payment returns.
+  // No dashboard, project modal or private action handlers mount while locked.
+  if (step === 'dashboard' && (!account || resetPath)) {
+    return <React.Fragment key={account?.id}><StudioAccess auth={auth} reset={resetPath} /></React.Fragment>;
+  }
+  if (step === 'dashboard' && account && (!brandData || !inputData)) {
+    return (
+      <main className="min-h-dvh bg-[#06101d] text-white font-display p-6 sm:p-12">
+        <div className="max-w-3xl mx-auto">
+          <header className="flex items-center justify-between gap-4">
+            <a href="/" className="text-brand-teal">AleXelA Studio</a>
+            <StudioSignOut />
+          </header>
+          <section className="mt-14">
+            <p className="text-sm text-white/70 break-words">{account.email}</p>
+            <h1 className="text-5xl sm:text-6xl mt-3 mb-6">My projects</h1>
+            {projects.length === 0 ? <p className="text-white/75">No saved projects for this account in this browser yet.</p> :
+              <div className="space-y-3">
+                {projects.map(project => <button key={project.id} onClick={() => handleLoadProject(project)}
+                  className="w-full flex items-center justify-between gap-3 p-5 text-left rounded-2xl border border-white/15 hover:border-brand-teal">
+                  <span className="break-words">{project.name}</span>
+                  <span className="text-brand-teal">{project.status === 'draft' ? 'Continue draft' : 'Open'}</span>
+                </button>)}
+              </div>}
+            <div className="mt-8 flex flex-wrap gap-5 items-center">
+              <button className="btn-primary text-sm" onClick={() => { setInputData(null); setStep('intake'); }}>New project</button>
+              <button className="text-brand-teal" onClick={handleLoadSample}>Explore a sample project</button>
+            </div>
+          </section>
+        </div>
+      </main>
+    );
+  }
 
   // Client profile page — highest-priority route (QR target for CardCut $75 clients)
   if (profileSlug) {
@@ -861,6 +899,7 @@ const App: React.FC = () => {
               className="text-[10px] font-black uppercase tracking-widest text-white/40 hover:text-white transition-colors hidden md:block">Home</button>
             <button onClick={() => { setStep('consult'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
               className="text-[10px] font-black uppercase tracking-widest text-white/40 hover:text-brand-teal transition-colors hidden md:block">Consultation</button>
+            {account && <StudioSignOut />}
             <a href="tel:3213759685" className="flex items-center gap-1.5 px-4 py-2 bg-brand-teal text-brand-black text-[10px] font-black uppercase tracking-widest rounded-full hover:scale-105 transition-all">
               <Phone size={10} /> Call
             </a>
@@ -871,6 +910,7 @@ const App: React.FC = () => {
       {step === 'landing' && <StudioLanding
         onConsult={() => { setStep('consult'); window.scrollTo({top:0}); }}
         onChat={() => { setStep('chat'); window.scrollTo({top:0}); }}
+        signedIn={!!account}
         onSample={handleLoadSample}
         onPrivacy={() => setIsPrivacyOpen(true)}
       />}
@@ -913,7 +953,7 @@ const App: React.FC = () => {
             <IntakeGallery />
 
             <InputForm
-              initialData={inputData}
+              initialData={inputData || (auth.status === 'guest' ? guestDraft : null)}
               onSubmit={handleSubmit}
               onSaveDraft={handleSaveDraft}
               isLoading={isLoading}
@@ -1007,16 +1047,17 @@ const App: React.FC = () => {
       )}
 
       {/* ═══════════ DASHBOARD STEP ═══════════ */}
-      {step === 'dashboard' && brandData && inputData && (
+      {step === 'dashboard' && account && brandData && inputData && (
         <>
         {inputData.companyName === 'Velvet Bean Coffee Co.' && (
-          <div className="sticky top-0 left-0 right-0 z-[100] bg-gradient-to-r from-amber-500 via-orange-500 to-amber-500 text-white text-center py-2.5 px-4 shadow-lg">
+          <div className="relative mt-20 md:mt-24 bg-gradient-to-r from-amber-500 via-orange-500 to-amber-500 text-white text-center py-2.5 px-4 shadow-lg">
             <span className="text-xs font-black uppercase tracking-widest flex items-center justify-center gap-2">
               <Eye size={14} /> THIS IS A DEMO — Sample output for Velvet Bean Coffee Co. <Eye size={14} />
             </span>
           </div>
         )}
         <Dashboard
+          studioUser={account}
           data={brandData}
           input={inputData}
           logoCandidates={logoCandidates}
@@ -1033,13 +1074,13 @@ const App: React.FC = () => {
       </>
       )}
 
-      <ProjectsModal
+      {account && isProjectsModalOpen && <ProjectsModal
         isOpen={isProjectsModalOpen}
         onClose={() => setIsProjectsModalOpen(false)}
         projects={projects}
         onLoad={handleLoadProject}
         onDelete={handleDeleteProject}
-      />
+      />}
 
       {/* ═══════════ PRIVACY POLICY MODAL ═══════════ */}
       {isPrivacyOpen && (
@@ -1068,6 +1109,7 @@ const App: React.FC = () => {
                 <h3 className="text-white font-bold mb-1">Third-Party Services</h3>
                 <p>To deliver our services, we use the following third-party platforms:</p>
                 <ul className="list-disc list-inside mt-1 space-y-1 text-stone-400">
+                  <li><span className="text-stone-300">Supabase</span> — account sign-in and email verification</li>
                   <li><span className="text-stone-300">Firebase</span> — authentication and data storage</li>
                   <li><span className="text-stone-300">Stripe</span> — secure payment processing</li>
                   <li><span className="text-stone-300">Google Gemini</span> — AI-powered brand asset generation</li>
@@ -1136,10 +1178,9 @@ const App: React.FC = () => {
   );
 };
 
-const AppWithErrorBoundary: React.FC = () => (
-  <ErrorBoundary>
-    <App />
-  </ErrorBoundary>
-);
+const AppWithErrorBoundary: React.FC = () => {
+  const { state, epoch } = useStudioAuth();
+  return <ErrorBoundary><React.Fragment key={epoch}><App auth={state} /></React.Fragment></ErrorBoundary>;
+};
 
 export default AppWithErrorBoundary;
