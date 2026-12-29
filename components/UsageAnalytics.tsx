@@ -6,9 +6,11 @@ import { motion } from 'motion/react';
 import { collection, getDocs, query, where, orderBy, limit } from '@firebase/firestore';
 import { db } from '../firebase';
 import { auth } from '../firebase';
+import { readProjects } from '../services/authGuard';
 import { fastAIResponse } from '../services/geminiService';
 
 interface UsageAnalyticsProps {
+  studioUserId: string;
   input: BrandInput;
   strategy: BrandStrategy;
 }
@@ -38,7 +40,7 @@ const ASSET_CATEGORIES = [
   { id: 'video', label: 'Video Ads', color: 'bg-red-500' },
 ];
 
-export const UsageAnalytics: React.FC<UsageAnalyticsProps> = ({ input, strategy }) => {
+export const UsageAnalytics: React.FC<UsageAnalyticsProps> = ({ studioUserId, input, strategy }) => {
   const [usageData, setUsageData] = useState<AssetUsageData[]>([]);
   const [piiFindings, setPiiFindings] = useState<PIIFinding[]>([]);
   const [isPIIScanning, setIsPIIScanning] = useState(false);
@@ -71,8 +73,7 @@ export const UsageAnalytics: React.FC<UsageAnalyticsProps> = ({ input, strategy 
       const user = auth.currentUser;
       if (!user) {
         // Load from localStorage
-        const saved = localStorage.getItem('brand_projects');
-        if (saved) setProjects(JSON.parse(saved));
+        setProjects(readProjects(studioUserId));
         return;
       }
       const q = query(collection(db, 'projects'), where('uid', '==', user.uid), orderBy('createdAt', 'desc'), limit(50));
@@ -80,8 +81,7 @@ export const UsageAnalytics: React.FC<UsageAnalyticsProps> = ({ input, strategy 
       const docs = snap.docs.map(d => ({ id: d.id, ...d.data() } as SavedProject));
       setProjects(docs);
     } catch {
-      const saved = localStorage.getItem('brand_projects');
-      if (saved) setProjects(JSON.parse(saved));
+      setProjects(readProjects(studioUserId));
     }
   };
 

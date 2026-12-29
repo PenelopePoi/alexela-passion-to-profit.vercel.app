@@ -1,3 +1,4 @@
+import { studioBearer } from './studioAuth';
 /**
  * Financial Service — XELA Creative Branding Studio
  *
@@ -40,6 +41,7 @@ async function apiCall<T>(endpoint: string, body?: Record<string, unknown>): Pro
   const res = await fetch(`/api/financial/${endpoint}`, {
     method: body ? 'POST' : 'GET',
     headers: {
+      'X-Studio-Authorization': await studioBearer(),
       ...(body ? { 'Content-Type': 'application/json' } : {}),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
